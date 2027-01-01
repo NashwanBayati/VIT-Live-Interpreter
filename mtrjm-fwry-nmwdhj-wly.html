@@ -1,0 +1,1204 @@
+<!doctype html>
+<!--
+  مترجم فوري — نموذج أولي (ملف واحد مستقل)
+  ============================================
+  كل شيء بهذا الملف: HTML + CSS + JS، بدون مكتبات وبدون ملفات خارجية.
+  يشتغل كما هو على GitHub Pages أو أي استضافة ثابتة.
+
+  ملاحظات التشغيل:
+  - المايك (التعرف على الصوت) يحتاج صفحة HTTPS أو localhost، وأحسن تجربة Chrome على أندرويد.
+    فتح الملف مباشرة من الجهاز (file://) قد يحجب المايك، لكن الترجمة بالكتابة والجمل الجاهزة تشتغل.
+  - الترجمة: مترجم المتصفح على الجهاز أولاً إن توفر، وبعده خدمات ترجمة أونلاين (تحتاج إنترنت).
+  - النطق يستعمل أصوات الجهاز نفسه (speechSynthesis).
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="مترجم فوري انتقائي: اختر لغة واحدة لتترجمها إلى العربية صوتاً ونصاً في سماعتك، وتجاهل باقي اللغات." />
+<link rel="icon" href="data:," />
+<title>مترجم فوري — نموذج أولي</title>
+<style>
+  :root{
+    --bg:#eef3f6; --panel:#ffffff; --panel2:#f4f8fa; --ink:#0a1c28; --muted:#5a7182;
+    --line:#d7e3ea; --teal:#0e93a6; --teal-dark:#0a7282; --teal-soft:#e0f2f5;
+    --amber:#b97a12; --amber-soft:#fdf1dc; --red:#c0392b; --red-soft:#fdeceb;
+    --green:#1c8a4d; --green-soft:#e2f4e9; --shadow:0 10px 30px rgba(10,28,40,.10);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#07131c; --panel:#0c1e2b; --panel2:#102634; --ink:#eaf4f8; --muted:#93aebc;
+      --line:#1d3a4c; --teal:#17b6cb; --teal-dark:#0e93a6; --teal-soft:#0d2f3d;
+      --amber:#e0a53c; --amber-soft:#33270f; --red:#ff7a6b; --red-soft:#3a1712;
+      --green:#4cc983; --green-soft:#0f2f1e; --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui, "Segoe UI", Roboto, "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+    line-height:1.65; -webkit-font-smoothing:antialiased;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 56px}
+  h1,h2,h3{font-family:system-ui, "Segoe UI", Roboto, "Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;line-height:1.35;margin:0}
+  button{font-family:inherit;cursor:pointer;min-height:44px}
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+  /* رأس الصفحة */
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:6px 0 4px}
+  .head h1{font-size:clamp(26px,6vw,38px);font-weight:800}
+  .head h1 .accent{color:var(--teal)}
+  .head p{margin:6px 0 0;color:var(--muted);font-size:15.5px;max-width:34em}
+  .status{
+    flex:none;display:inline-flex;align-items:center;gap:8px;margin-top:8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:7px 14px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);
+  }
+  .status .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+  .status.live .dot{background:var(--green);animation:blink 1.2s infinite}
+  .status.busy .dot{background:var(--amber);animation:blink .6s infinite}
+  .status.err .dot{background:var(--red)}
+  @keyframes blink{50%{opacity:.25}}
+  @media (prefers-reduced-motion: reduce){.status .dot{animation:none} html{scroll-behavior:auto}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:18px}
+  .card h2{font-size:18px;font-weight:700;margin-bottom:4px}
+  .card .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+
+  /* اختيار اللغات */
+  .pick-label{font-size:14px;font-weight:700;color:var(--muted);margin:14px 0 8px}
+  .pick-label:first-child{margin-top:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:999px;padding:9px 18px;font-size:16px;font-weight:600;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .chip:hover{border-color:var(--teal)}
+  .chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+  .chip.ignore-chip[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#fff}
+  .flow{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;
+    background:var(--teal-soft);border-radius:14px;padding:12px 16px;font-size:15.5px;font-weight:600;
+  }
+  .flow .arrow{color:var(--teal);font-weight:800}
+  .flow .skip{color:var(--amber)}
+
+  /* زر المايك */
+  .mic-zone{text-align:center;padding:8px 0 2px}
+  .mic-btn{
+    position:relative;width:124px;height:124px;border-radius:50%;border:none;
+    background:linear-gradient(160deg,var(--teal),var(--teal-dark));color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;
+    box-shadow:0 14px 34px rgba(14,147,166,.4);transition:transform .15s;
+  }
+  .mic-btn:active{transform:scale(.96)}
+  .mic-btn svg{width:52px;height:52px}
+  .mic-btn.listening{background:linear-gradient(160deg,#e05252,#b93434);box-shadow:0 14px 34px rgba(200,60,60,.4)}
+  .mic-btn.listening::before,.mic-btn.listening::after{
+    content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(224,82,82,.55);
+    animation:ring 1.8s ease-out infinite;pointer-events:none;
+  }
+  .mic-btn.listening::after{animation-delay:.9s}
+  @keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(1.55);opacity:0}}
+  @media (prefers-reduced-motion: reduce){.mic-btn.listening::before,.mic-btn.listening::after{animation:none}}
+  .mic-label{font-family:system-ui, "Segoe UI", Roboto, "Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;font-size:19px;font-weight:700;margin-top:14px}
+  .mic-hint{color:var(--muted);font-size:14px;margin-top:2px}
+
+  /* مؤشر مستوى صوت المايك */
+  .level-wrap{max-width:420px;margin:18px auto 0;text-align:start}
+  .level-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13.5px}
+  .level-head .level-name{font-weight:700;color:var(--muted)}
+  .level-state{font-weight:700;color:var(--muted)}
+  .level-state.weak{color:var(--amber)}
+  .level-state.good{color:var(--green)}
+  .level-state.loud{color:var(--red)}
+  .level-track{
+    direction:ltr;height:14px;margin-top:6px;border-radius:999px;overflow:hidden;
+    background:var(--panel2);border:1px solid var(--line);position:relative;
+  }
+  .level-fill{
+    height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,var(--teal) 0%,var(--green) 65%,var(--amber) 88%,var(--red) 100%);
+    background-size:420px 100%;
+    transition:width .07s linear;
+  }
+  .level-scale{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
+  .live-text .interim{color:var(--muted)}
+
+  .banner{
+    display:none;border-radius:14px;padding:13px 16px;font-size:14.5px;margin-top:16px;
+    background:var(--amber-soft);border:1px solid var(--amber);color:var(--ink);
+  }
+  .banner.show{display:block}
+  .banner.bad{background:var(--red-soft);border-color:var(--red)}
+  .banner b{font-weight:700}
+
+  /* النص المباشر والترجمة الأخيرة */
+  .live-box{background:var(--panel2);border:1px dashed var(--line);border-radius:14px;padding:14px 16px;min-height:64px}
+  .live-box .cap{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+  .live-text{font-size:19px;font-weight:500;margin-top:2px;min-height:1.6em;word-break:break-word}
+  .live-text .placeholder{color:var(--muted);font-size:15.5px}
+  .latest{margin-top:16px}
+  .latest .cap{font-size:12.5px;font-weight:700;color:var(--teal)}
+  .latest-text{font-size:clamp(24px,5.6vw,34px);font-weight:700;line-height:1.5;margin-top:2px;min-height:1.5em;word-break:break-word}
+  .latest-text .placeholder{color:var(--muted);font-size:17px;font-weight:500}
+
+  /* الإعدادات */
+  .toggles{display:grid;gap:6px}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 2px;border-bottom:1px solid var(--line)}
+  .toggle-row:last-child{border-bottom:none}
+  .toggle-row .t-text b{display:block;font-size:15.5px}
+  .toggle-row .t-text span{color:var(--muted);font-size:13.5px}
+  .switch{position:relative;flex:none;width:56px;height:36px;border:none;background:none;padding:0}
+  .switch .track{position:absolute;inset:3px 0;border-radius:999px;background:var(--line);transition:background .18s}
+  .switch .knob{position:absolute;top:6px;inset-inline-start:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .18s}
+  .switch[aria-checked="true"] .track{background:var(--teal)}
+  .switch[aria-checked="true"] .knob{transform:translateX(-20px)}
+  .row-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media (max-width:560px){.row-2{grid-template-columns:1fr}}
+  .field label{display:block;font-size:14px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .field select,.field input[type="text"]{
+    width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;
+    background:var(--panel2);color:var(--ink);font-family:inherit;font-size:16px;padding:10px 14px;
+  }
+  .field input[type="range"]{width:100%;min-height:44px;accent-color:var(--teal)}
+
+  /* التجربة بدون مايك */
+  .samples{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+  .sample{
+    text-align:start;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:12px;padding:11px 15px;font-size:15.5px;line-height:1.55;
+  }
+  .sample:hover{border-color:var(--teal)}
+  .sample .tag{display:block;font-size:12.5px;font-weight:700;color:var(--teal);margin-bottom:2px}
+  .sample.skip-sample .tag{color:var(--amber)}
+  .manual{display:flex;gap:8px}
+  .manual input{flex:1;min-width:0;min-height:50px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font-family:inherit;font-size:16px;padding:10px 14px}
+  .btn{
+    border:none;border-radius:12px;padding:11px 22px;font-size:16px;font-weight:700;
+    background:var(--teal);color:#fff;transition:background .15s;
+  }
+  .btn:hover{background:var(--teal-dark)}
+  .btn.ghost{background:var(--panel2);color:var(--ink);border:1.5px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--teal)}
+  .btn.small{padding:8px 16px;font-size:14.5px;min-height:40px;border-radius:10px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+
+  /* سجل الجمل */
+  .feed-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .feed{margin-top:8px;display:flex;flex-direction:column}
+  .entry{padding:14px 2px;border-bottom:1px solid var(--line)}
+  .entry:last-child{border-bottom:none}
+  .entry .orig{font-size:16px;color:var(--muted);word-break:break-word}
+  .entry .trans{font-size:20px;font-weight:600;line-height:1.55;margin-top:2px;word-break:break-word}
+  .entry .meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .entry .meta .spacer{flex:1}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700;background:var(--green-soft);color:var(--green)}
+  .badge.skipped{background:var(--amber-soft);color:var(--amber)}
+  .badge.failed{background:var(--red-soft);color:var(--red)}
+  .entry.skipped{opacity:.72}
+  .entry.skipped .trans{font-size:15.5px;font-weight:500;color:var(--muted)}
+  .icon-btn{
+    display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--panel2);
+    color:var(--ink);border-radius:10px;padding:7px 14px;font-size:14px;font-weight:600;min-height:40px;
+  }
+  .icon-btn:hover{border-color:var(--teal)}
+  .icon-btn svg{width:17px;height:17px;flex:none}
+  .empty{color:var(--muted);text-align:center;padding:22px 10px;font-size:15px}
+
+  /* نصائح وتشخيص */
+  .tips{margin:0;padding-inline-start:20px;display:grid;gap:7px;font-size:15px}
+  .tips li::marker{color:var(--teal)}
+  details{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:6px 20px}
+  summary{cursor:pointer;font-family:system-ui, "Segoe UI", Roboto, "Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;font-weight:700;font-size:16px;padding:14px 0;min-height:44px}
+  .diag{width:100%;border-collapse:collapse;font-size:14.5px;margin-bottom:16px}
+  .diag td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .diag td:first-child{font-weight:600;width:46%}
+  .diag .ok{color:var(--green);font-weight:700}
+  .diag .no{color:var(--red);font-weight:700}
+  .diag .maybe{color:var(--amber);font-weight:700}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <div>
+      <h1>مترجم <span class="accent">فوري</span></h1>
+      <p>حط سماعة بأذن وحدة، اختار اللغة اللي تريد تترجمها بس، وكل جملة تنحجي بيها توصلك بالعربي صوت ونص. باقي اللغات يتجاهلها ويسكت.</p>
+    </div>
+    <div class="status" id="statusPill" role="status"><span class="dot"></span><span id="statusText">جاهز</span></div>
+  </header>
+
+  <!-- اختيار اللغات -->
+  <section class="card" aria-label="اختيار اللغات">
+    <div class="pick-label">أترجم من هاي اللغة بس:</div>
+    <div class="chips" id="sourceChips"></div>
+
+    <div class="pick-label">وأتجاهل هاي اللغة (ما أترجمها):</div>
+    <div class="chips" id="ignoreChips"></div>
+
+    <div class="pick-label">وأوصّل الترجمة بـ:</div>
+    <div class="chips" id="targetChips"></div>
+
+    <div class="flow" id="flowSummary" aria-live="polite"></div>
+  </section>
+
+  <!-- المايك -->
+  <section class="card" aria-label="الاستماع">
+    <div class="mic-zone">
+      <button class="mic-btn" id="micBtn" aria-pressed="false" aria-label="ابدأ الاستماع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </button>
+      <div class="mic-label" id="micLabel">ابدأ الاستماع</div>
+      <div class="mic-hint" id="micHint">اضغط واسمح للمايك، وبعدها خليه يسمع الجلسة كلها</div>
+      <div class="level-wrap" aria-label="مستوى صوت المايك">
+        <div class="level-head">
+          <span class="level-name">مستوى صوت المايك</span>
+          <span class="level-state" id="levelState">ما بدأ بعد</span>
+        </div>
+        <div class="level-track"><div class="level-fill" id="levelFill"></div></div>
+        <div class="level-scale"><span>ساكت</span><span>واصل زين</span><span>عالي كلش</span></div>
+      </div>
+    </div>
+
+    <div class="banner" id="banner" role="alert"></div>
+
+    <div style="margin-top:20px">
+      <div class="live-box">
+        <div class="cap">دا أسمع هسة…</div>
+        <div class="live-text" id="liveText" dir="auto"><span class="placeholder">الكلام اللي ينحجي يطلع هنا مباشرة</span></div>
+      </div>
+      <div class="latest">
+        <div class="cap">آخر ترجمة</div>
+        <div class="latest-text" id="latestText" aria-live="polite"><span class="placeholder">الترجمة تطلع هنا بخط كبير، وتنطق بالسماعة</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- إعدادات الصوت -->
+  <section class="card" aria-label="إعدادات الصوت">
+    <h2>الصوت والسماعة</h2>
+    <p class="sub">عدّلها مرة وحدة قبل ما تكعد ويا الناس.</p>
+    <div class="toggles">
+      <div class="toggle-row">
+        <div class="t-text"><b>انطق الترجمة بالسماعة</b><span>كل جملة مترجمة تنقرأ بصوت عالٍ تلقائياً</span></div>
+        <button class="switch" id="swSpeak" role="switch" aria-checked="true" aria-label="انطق الترجمة بالسماعة"><span class="track"></span><span class="knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div class="t-text"><b>سكّت المايك أثناء النطق</b><span>حتى ما يسمع ترجمته ويرجع يترجمها. إذا لابس سماعة، الأفضل تخليه مشتغل</span></div>
+        <button class="switch" id="swMute" role="switch" aria-checked="true" aria-label="سكّت المايك أثناء النطق"><span class="track"></span><span class="knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div class="t-text"><b>خلّي الشاشة مشتغلة</b><span>حتى ما تنطفي الشاشة ويوكف الاستماع بنص الجلسة</span></div>
+        <button class="switch" id="swWake" role="switch" aria-checked="true" aria-label="خلّي الشاشة مشتغلة"><span class="track"></span><span class="knob"></span></button>
+      </div>
+    </div>
+    <div class="row-2">
+      <div class="field">
+        <label for="voiceSelect">صوت الترجمة</label>
+        <select id="voiceSelect"><option value="">الصوت الافتراضي للجهاز</option></select>
+      </div>
+      <div class="field">
+        <label for="rateRange">سرعة النطق: <span id="rateVal">طبيعية</span></label>
+        <input type="range" id="rateRange" min="0.7" max="1.3" step="0.05" value="1">
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <button class="btn ghost small" id="testVoiceBtn">جرّب الصوت</button>
+    </div>
+  </section>
+
+  <!-- تجربة بدون مايك -->
+  <section class="card" aria-label="تجربة بدون مايك">
+    <h2>جرّب بدون ما تحجي</h2>
+    <p class="sub">اضغط جملة جاهزة أو اكتب جملة بنفسك، وشوف الترجمة والنطق والتجاهل يشتغلون لو لا — مفيدة إذا المايك ما اشتغل من أول مرة.</p>
+    <div class="samples" id="samples"></div>
+    <form class="manual" id="manualForm">
+      <input type="text" id="manualInput" dir="auto" placeholder="اكتب جملة هنا…" autocomplete="off">
+      <button class="btn" type="submit">ترجم وانطق</button>
+    </form>
+  </section>
+
+  <!-- سجل الجمل -->
+  <section class="card" aria-label="سجل الجمل">
+    <div class="feed-head">
+      <h2>الجمل</h2>
+      <button class="btn ghost small" id="clearBtn">امسح الكل</button>
+    </div>
+    <div class="feed" id="feed">
+      <div class="empty" id="feedEmpty">بعد ما ترجمت شي. ابدأ الاستماع أو جرّب جملة جاهزة فوق.</div>
+    </div>
+  </section>
+
+  <!-- نصائح -->
+  <section class="card" aria-label="نصائح للجلسة">
+    <h2>حتى تشتغل زين بالجلسة</h2>
+    <ul class="tips">
+      <li><b>سماعة بأذن وحدة بس</b>، والأذن الثانية خليها تسمع الناس حتى ما تنعزل عن الحديث.</li>
+      <li>قرّب الموبايل من اللي يحجون، وخلي المايك مو مغطى — على الطاولة بنص الجلسة أحسن مكان. <b>مؤشر مستوى الصوت</b> جوة زر المايك يوريك مباشرة إذا الصوت واصل: لازم يتحرك للأخضر ويا الكلام.</li>
+      <li>الاستماع مضبوط على اللغة اللي اخترتها للترجمة بس، فإذا تختبر بنفسك احجي بيها هي. الجمل القصيرة تنلقط أحسن: جملة وبعدها سكوت ثانية، والترجمة توصل بعدها مباشرة.</li>
+      <li>على <b>الآيفون افتح الصفحة بـ Safari</b> مو Chrome — كروم الآيفون ضعيف بالمايك. وعلى أندرويد أحسن شي Chrome. إذا المايك انحجب داخل التطبيق، افتح الصفحة بالمتصفح واسمح للمايك.</li>
+      <li>إذا وكف الاستماع وحده بنص الجلسة، يرجع يشتغل وحده خلال ثانية أو ثنتين — ما تحتاج تضغط شي.</li>
+      <li>إذا اختلطت لغتين بنفس الجملة، مرات يغلط بالتجاهل — لهذا النص الأصلي يبقى ظاهر حتى تراجعه.</li>
+    </ul>
+  </section>
+
+  <details>
+    <summary>فحص الجهاز — شنو يشتغل عندك؟</summary>
+    <table class="diag" id="diagTable"></table>
+  </details>
+
+  <footer>نموذج أولي للتجربة — التعرف على الصوت والترجمة يعتمدان على متصفحك واتصالك.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- بيانات اللغات ---------- */
+  var LANGS = {
+    tr:{name:"التركية", short:"تركي", locale:"tr-TR", samples:[
+      "Merhaba, nasılsınız? Bugün toplantı saat kaçta başlıyor?",
+      "Yarın sabah dokuzda buluşalım, lütfen geç kalmayın.",
+      "Bu proje çok önemli, hep birlikte çalışmalıyız."]},
+    en:{name:"الإنجليزية", short:"إنجليزي", locale:"en-US", samples:[
+      "Hello, how are you? What time does the meeting start today?",
+      "Let's meet tomorrow at nine in the morning, please don't be late.",
+      "This project is very important, we should work on it together."]},
+    de:{name:"الألمانية", short:"ألماني", locale:"de-DE", samples:[
+      "Hallo, wie geht es dir? Um wie viel Uhr beginnt die Besprechung heute?",
+      "Wir treffen uns morgen um neun Uhr, bitte sei nicht zu spät.",
+      "Dieses Projekt ist sehr wichtig, wir sollten zusammen daran arbeiten."]},
+    fr:{name:"الفرنسية", short:"فرنسي", locale:"fr-FR", samples:[
+      "Bonjour, comment allez-vous ? À quelle heure commence la réunion aujourd'hui ?",
+      "Retrouvons-nous demain à neuf heures, ne soyez pas en retard s'il vous plaît.",
+      "Ce projet est très important, nous devons travailler ensemble."]},
+    es:{name:"الإسبانية", short:"إسباني", locale:"es-ES", samples:[
+      "Hola, ¿cómo estás? ¿A qué hora empieza la reunión hoy?",
+      "Nos vemos mañana a las nueve, por favor no llegues tarde.",
+      "Este proyecto es muy importante, debemos trabajar juntos."]},
+    ru:{name:"الروسية", short:"روسي", locale:"ru-RU", samples:[
+      "Здравствуйте, как дела? Во сколько сегодня начинается встреча?",
+      "Давайте встретимся завтра в девять утра, пожалуйста, не опаздывайте.",
+      "Этот проект очень важен, мы должны работать над ним вместе."]},
+    fa:{name:"الفارسية", short:"فارسي", locale:"fa-IR", samples:[
+      "سلام، چطوری؟ جلسه امروز ساعت چند شروع می‌شود؟",
+      "فردا ساعت نه صبح همدیگر را ببینیم، لطفاً دیر نکن.",
+      "این پروژه خیلی مهم است، باید با هم روی آن کار کنیم."]},
+    ur:{name:"الأردية", short:"أردو", locale:"ur-PK", samples:[
+      "السلام علیکم، آپ کیسے ہیں؟ آج میٹنگ کس وقت شروع ہوگی؟",
+      "کل صبح نو بجے ملتے ہیں، براہ کرم دیر نہ کریں۔",
+      "یہ منصوبہ بہت اہم ہے، ہمیں مل کر اس پر کام کرنا چاہیے۔"]},
+    ar:{name:"العربية", short:"عربي", locale:"ar-IQ", samples:[]}
+  };
+  var SOURCE_ORDER = ["tr","en","de","fr","es","ru","fa","ur"];
+  var IGNORE_ORDER = ["de","ar","en","none"];
+  var TARGET_ORDER = ["ar","de"];
+
+  var state = {
+    source:"tr", ignore:"de", target:"ar",
+    listening:false, speaking:false, manualStop:false,
+    speak:true, muteWhileSpeaking:true, keepAwake:true, rate:1,
+    voiceURI:"", engineUsed:""
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var els = {
+    statusPill:$("statusPill"), statusText:$("statusText"),
+    sourceChips:$("sourceChips"), ignoreChips:$("ignoreChips"), targetChips:$("targetChips"),
+    flow:$("flowSummary"), micBtn:$("micBtn"), micLabel:$("micLabel"), micHint:$("micHint"),
+    levelFill:$("levelFill"), levelState:$("levelState"),
+    banner:$("banner"), liveText:$("liveText"), latestText:$("latestText"),
+    feed:$("feed"), feedEmpty:$("feedEmpty"), samples:$("samples"),
+    manualForm:$("manualForm"), manualInput:$("manualInput"),
+    voiceSelect:$("voiceSelect"), rateRange:$("rateRange"), rateVal:$("rateVal")
+  };
+
+  function setStatus(kind, text){
+    els.statusPill.className = "status" + (kind ? " " + kind : "");
+    els.statusText.textContent = text;
+  }
+  function showBanner(html, bad){
+    els.banner.innerHTML = html;
+    els.banner.className = "banner show" + (bad ? " bad" : "");
+  }
+  function hideBanner(){ els.banner.className = "banner"; els.banner.innerHTML = ""; }
+  function esc(s){ var d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+
+  /* ---------- شرائح اختيار اللغات ---------- */
+  function buildChips(container, codes, getCurrent, onPick, className, labelFn){
+    container.innerHTML = "";
+    codes.forEach(function(code){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (className ? " " + className : "");
+      b.textContent = labelFn(code);
+      b.setAttribute("aria-pressed", getCurrent() === code ? "true" : "false");
+      b.addEventListener("click", function(){ onPick(code); });
+      container.appendChild(b);
+    });
+  }
+  function renderPickers(){
+    buildChips(els.sourceChips, SOURCE_ORDER, function(){return state.source;}, function(code){
+      state.source = code;
+      if(state.ignore === code) state.ignore = (code === "de" ? "ar" : "de");
+      if(state.target === code) state.target = (code === "ar" ? "de" : "ar");
+      onLangChange();
+    }, "", function(c){ return LANGS[c].short; });
+
+    buildChips(els.ignoreChips, IGNORE_ORDER, function(){return state.ignore;}, function(code){
+      state.ignore = code; onLangChange();
+    }, "ignore-chip", function(c){ return c === "none" ? "لا شيء — ترجم الكل" : LANGS[c].short; });
+
+    buildChips(els.targetChips, TARGET_ORDER, function(){return state.target;}, function(code){
+      state.target = code; onLangChange();
+    }, "", function(c){ return LANGS[c].short; });
+
+    var src = LANGS[state.source], tgt = LANGS[state.target];
+    var html = "أسمع <b>" + src.name + "</b> <span class='arrow'>←</span> أترجمها إلى <b>" + tgt.name + "</b> وأنطقها بالسماعة";
+    if(state.ignore !== "none"){
+      html += " &nbsp;·&nbsp; <span class='skip'>وإذا سمعت " + LANGS[state.ignore].name + " أتجاهلها وأسكت</span>";
+    }
+    els.flow.innerHTML = html;
+    renderSamples();
+    refreshVoices();
+  }
+  function onLangChange(){
+    renderPickers();
+    translatorCache = {};
+    if(state.listening){ restartRecognition(); }
+  }
+
+  /* ---------- جمل التجربة ---------- */
+  function renderSamples(){
+    els.samples.innerHTML = "";
+    LANGS[state.source].samples.forEach(function(s){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "sample";
+      b.innerHTML = "<span class='tag'>جملة " + LANGS[state.source].short + " — لازم تترجم</span><span dir='auto'>" + esc(s) + "</span>";
+      b.addEventListener("click", function(){ handleSentence(s, "sample"); });
+      els.samples.appendChild(b);
+    });
+    if(state.ignore !== "none" && LANGS[state.ignore].samples.length){
+      var s = LANGS[state.ignore].samples[1] || LANGS[state.ignore].samples[0];
+      var b2 = document.createElement("button");
+      b2.type = "button"; b2.className = "sample skip-sample";
+      b2.innerHTML = "<span class='tag'>جملة " + LANGS[state.ignore].short + " — لازم تتجاهل</span><span dir='auto'>" + esc(s) + "</span>";
+      b2.addEventListener("click", function(){ handleSentence(s, "sample"); });
+      els.samples.appendChild(b2);
+    }
+  }
+
+  /* ---------- كشف اللغة ---------- */
+  var STOP = {
+    de:"der die das und ist ich nicht wir sie es ein eine den von zu mit sich auf für im dem als auch an werden aus er hat dass nach wird bei einer um am sind noch wie über so zum haben nur oder aber vor bis mehr durch man sein war du ihr euch uns mein dein keine kein schon wenn dann doch ja nein bitte danke morgen heute gestern uhr treffen besprechung".split(" "),
+    tr:"bir ve bu ne çok için gibi daha en hiç kadar sonra önce şimdi evet hayır tamam merhaba nasılsınız teşekkür ederim günaydın akşamlar yarın bugün toplantı saat kaçta başlıyor biz siz onlar benim senin değil ama çünkü eğer lütfen buluşalım kalmayın proje önemli birlikte çalışmalıyız sabah dokuzda".split(" "),
+    en:"the and is are you i we they it this that with for not have has will would can could please thank thanks hello tomorrow today meeting morning what when where how why should together important project".split(" "),
+    fr:"le la les de des du et est je vous nous ils elles ce cette avec pour pas plus merci bonjour demain aujourd réunion heure nous devons ensemble important projet".split(" "),
+    es:"el la los las de y es yo tú nosotros ellos este esta con para no más gracias hola mañana hoy reunión hora debemos juntos importante proyecto".split(" ")
+  };
+  function heuristicDetect(text){
+    var lower = " " + text.toLowerCase().replace(/[.,!?;:¿¡"«»()]/g," ") + " ";
+    if(/[\u0600-\u06FF]/.test(text)){
+      if(/[پچگژ]/.test(text)) return {lang:"fa", conf:0.85, method:"حروف"};
+      if(/[ٹڈڑےھ]/.test(text)) return {lang:"ur", conf:0.85, method:"حروف"};
+      return {lang:"ar", conf:0.8, method:"حروف"};
+    }
+    if(/[\u0400-\u04FF]/.test(text)) return {lang:"ru", conf:0.9, method:"حروف"};
+    var scores = {};
+    Object.keys(STOP).forEach(function(lang){
+      var hits = 0;
+      STOP[lang].forEach(function(w){ if(lower.indexOf(" " + w + " ") !== -1) hits++; });
+      scores[lang] = hits;
+    });
+    if(/[ışğİ]/.test(text)) scores.tr += 2;
+    if(/[äöüß]/.test(text)) scores.de += 2;
+    if(/[ñ¡¿]/.test(text)) scores.es += 2;
+    var best = null, bestScore = 0, total = 0;
+    Object.keys(scores).forEach(function(lang){
+      total += scores[lang];
+      if(scores[lang] > bestScore){ bestScore = scores[lang]; best = lang; }
+    });
+    if(!best || bestScore === 0) return {lang:null, conf:0, method:"تخمين"};
+    return {lang:best, conf: Math.min(0.95, 0.45 + 0.5 * (bestScore / Math.max(total,1)) * Math.min(1, bestScore/2)), method:"كلمات مفتاحية"};
+  }
+  var detectorPromise = null;
+  function detectLang(text){
+    if("LanguageDetector" in window){
+      if(!detectorPromise){
+        detectorPromise = window.LanguageDetector.create().catch(function(){ return null; });
+      }
+      return detectorPromise.then(function(det){
+        if(!det) return heuristicDetect(text);
+        return det.detect(text).then(function(results){
+          if(results && results.length && results[0].detectedLanguage){
+            var code = results[0].detectedLanguage.split("-")[0];
+            return {lang:code, conf:results[0].confidence || 0, method:"كاشف الجهاز"};
+          }
+          return heuristicDetect(text);
+        }).catch(function(){ return heuristicDetect(text); });
+      });
+    }
+    return Promise.resolve(heuristicDetect(text));
+  }
+
+  /* ---------- الترجمة: سلسلة بدائل ---------- */
+  var translatorCache = {};
+  var translationCache = {};
+  function withTimeout(promise, ms){
+    return Promise.race([promise, new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("timeout")); }, ms); })]);
+  }
+  function translateOnDevice(text, src, tgt){
+    if(!("Translator" in window)) return Promise.reject(new Error("no-translator"));
+    var key = src + ">" + tgt;
+    if(!translatorCache[key]){
+      translatorCache[key] = window.Translator.availability({sourceLanguage:src, targetLanguage:tgt})
+        .then(function(avail){
+          if(avail === "unavailable") throw new Error("unavailable");
+          return window.Translator.create({sourceLanguage:src, targetLanguage:tgt});
+        });
+    }
+    return translatorCache[key].then(function(tr){ return tr.translate(text); });
+  }
+  function translateGoogle(text, src, tgt){
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+      encodeURIComponent(src) + "&tl=" + encodeURIComponent(tgt) + "&dt=t&q=" + encodeURIComponent(text);
+    return fetch(url).then(function(r){
+      if(!r.ok) throw new Error("gtx " + r.status);
+      return r.json();
+    }).then(function(data){
+      var out = (data[0] || []).map(function(seg){ return seg[0] || ""; }).join("").trim();
+      if(!out) throw new Error("gtx empty");
+      return out;
+    });
+  }
+  function translateMyMemory(text, src, tgt){
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) +
+      "&langpair=" + encodeURIComponent(src + "|" + tgt);
+    return fetch(url).then(function(r){ return r.json(); }).then(function(data){
+      var out = data && data.responseData && data.responseData.translatedText;
+      if(!out || /MYMEMORY WARNING/i.test(out)) throw new Error("mymemory quota");
+      return out.trim();
+    });
+  }
+  function translateText(text, src, tgt){
+    var cacheKey = src + ">" + tgt + ":" + text;
+    if(translationCache[cacheKey]) return Promise.resolve(translationCache[cacheKey]);
+    var attempts = [
+      {name:"مترجم الجهاز", fn:function(){ return withTimeout(translateOnDevice(text, src, tgt), 15000); }},
+      {name:"ترجمة أونلاين", fn:function(){ return withTimeout(translateGoogle(text, src, tgt), 8000); }},
+      {name:"ترجمة أونلاين (بديل)", fn:function(){ return withTimeout(translateMyMemory(text, src, tgt), 8000); }}
+    ];
+    var chain = Promise.reject(new Error("start"));
+    attempts.forEach(function(att){
+      chain = chain.catch(function(){
+        return att.fn().then(function(out){
+          state.engineUsed = att.name;
+          translationCache[cacheKey] = out;
+          return out;
+        });
+      });
+    });
+    return chain;
+  }
+
+  /* ---------- النطق ---------- */
+  var speakQueue = [];
+  function refreshVoices(){
+    if(!("speechSynthesis" in window)) return;
+    var voices = window.speechSynthesis.getVoices().filter(function(v){
+      return v.lang && v.lang.toLowerCase().indexOf(state.target) === 0;
+    });
+    var current = els.voiceSelect.value;
+    els.voiceSelect.innerHTML = "<option value=''>الصوت الافتراضي للجهاز</option>";
+    voices.forEach(function(v){
+      var o = document.createElement("option");
+      o.value = v.voiceURI;
+      o.textContent = v.name + " (" + v.lang + ")";
+      els.voiceSelect.appendChild(o);
+    });
+    if(current) els.voiceSelect.value = current;
+    if(!voices.length){
+      var o2 = document.createElement("option");
+      o2.value = ""; o2.disabled = true;
+      o2.textContent = "ما لگيت صوت " + LANGS[state.target].short + " على هذا الجهاز";
+      els.voiceSelect.appendChild(o2);
+    }
+  }
+  if("speechSynthesis" in window){
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  }
+  function speak(text){
+    if(!state.speak || !("speechSynthesis" in window)) return;
+    speakQueue.push(text);
+    pumpSpeakQueue();
+  }
+  function pumpSpeakQueue(){
+    if(state.speaking || !speakQueue.length) return;
+    var text = speakQueue.shift();
+    state.speaking = true;
+    if(state.muteWhileSpeaking && state.listening) pauseRecognition();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = LANGS[state.target].locale;
+    u.rate = state.rate;
+    var voices = window.speechSynthesis.getVoices();
+    var chosen = voices.filter(function(v){ return v.voiceURI === state.voiceURI; })[0] ||
+                 voices.filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf(state.target) === 0; })[0];
+    if(chosen) u.voice = chosen;
+    var done = function(){
+      state.speaking = false;
+      if(state.listening && !state.manualStop) resumeRecognition();
+      pumpSpeakQueue();
+    };
+    u.onend = done;
+    u.onerror = done;
+    window.speechSynthesis.speak(u);
+    /* حماية: بعض المتصفحات ما تطلق onend */
+    setTimeout(function(){ if(state.speaking && !window.speechSynthesis.speaking) done(); }, Math.max(4000, text.length * 220));
+  }
+
+  /* ---------- سجل الجمل ---------- */
+  var entrySeq = 0;
+  function addEntry(original, kind){
+    if(els.feedEmpty) els.feedEmpty.remove();
+    var div = document.createElement("div");
+    div.className = "entry" + (kind === "skipped" ? " skipped" : "");
+    div.id = "entry-" + (++entrySeq);
+    var time = new Date().toLocaleTimeString("ar-IQ", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    div.innerHTML =
+      "<div class='orig' dir='auto'>" + esc(original) + "</div>" +
+      "<div class='trans' dir='auto'>" + (kind === "pending" ? "دا أترجم…" : "") + "</div>" +
+      "<div class='meta'><span>" + time + "</span><span class='badge-slot'></span><span class='spacer'></span><span class='actions'></span></div>";
+    els.feed.insertBefore(div, els.feed.firstChild);
+    while(els.feed.children.length > 50) els.feed.removeChild(els.feed.lastChild);
+    return div;
+  }
+  function setBadge(entry, cls, text){
+    entry.querySelector(".badge-slot").innerHTML = "<span class='badge " + cls + "'>" + esc(text) + "</span>";
+  }
+  function addReplay(entry, text){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "icon-btn";
+    b.innerHTML = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M11 5 6 9H2v6h4l5 4z'/><path d='M15.5 8.5a5 5 0 0 1 0 7'/></svg>اسمعها مرة ثانية";
+    b.addEventListener("click", function(){
+      var wasSpeak = state.speak; state.speak = true;
+      speak(text); state.speak = wasSpeak;
+    });
+    entry.querySelector(".actions").appendChild(b);
+  }
+
+  /* ---------- معالجة جملة وحدة ---------- */
+  var processing = Promise.resolve();
+  function handleSentence(rawText, origin){
+    var text = (rawText || "").trim();
+    if(!text) return;
+    processing = processing.then(function(){ return processSentence(text, origin); })
+      .catch(function(){ /* كل جملة تعالج خطأها بنفسها */ });
+  }
+  function processSentence(text, origin){
+    setStatus("busy", "دا أفحص اللغة…");
+    return detectLang(text).then(function(det){
+      var detectedName = det.lang && LANGS[det.lang] ? LANGS[det.lang].name : null;
+      var shouldSkip = false, skipReason = "";
+      if(state.ignore !== "none" && det.lang === state.ignore && det.conf >= 0.45){
+        shouldSkip = true;
+        skipReason = "تجاهلتها — هاي " + LANGS[state.ignore].name + " مثل ما اخترت";
+      } else if(det.lang && det.lang !== state.source && det.conf >= 0.78){
+        shouldSkip = true;
+        skipReason = "تجاهلتها — مو " + LANGS[state.source].name + (detectedName ? "، شكلها " + detectedName : "");
+      }
+      if(shouldSkip){
+        var e1 = addEntry(text, "skipped");
+        e1.querySelector(".trans").textContent = skipReason + ".";
+        setBadge(e1, "skipped", "تم التجاهل");
+        setStatus(state.listening ? "live" : "", state.listening ? "يستمع — تجاهلت جملة" : "جاهز");
+        return null;
+      }
+      var entry = addEntry(text, "pending");
+      setStatus("busy", "دا أترجم…");
+      return translateText(text, state.source, state.target).then(function(translated){
+        entry.querySelector(".trans").textContent = translated;
+        setBadge(entry, "", "تُرجمت" + (state.engineUsed ? " · " + state.engineUsed : ""));
+        addReplay(entry, translated);
+        els.latestText.textContent = translated;
+        els.latestText.setAttribute("dir", state.target === "ar" ? "rtl" : "ltr");
+        setStatus(state.listening ? "live" : "", state.listening ? "يستمع" : "جاهز");
+        speak(translated);
+      }).catch(function(){
+        entry.querySelector(".trans").textContent = "ما گدرت أترجم هاي الجملة. تأكد من الاتصال وجرّب مرة ثانية.";
+        setBadge(entry, "failed", "فشلت الترجمة");
+        var retry = document.createElement("button");
+        retry.type = "button"; retry.className = "icon-btn"; retry.textContent = "حاول مرة ثانية";
+        retry.addEventListener("click", function(){ entry.remove(); handleSentence(text, origin); });
+        entry.querySelector(".actions").appendChild(retry);
+        setStatus("err", "الترجمة ما اشتغلت");
+      });
+    });
+  }
+
+  /* ---------- التعرف على الصوت ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var UA = navigator.userAgent || "";
+  var IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var IS_CHROME_IOS = /CriOS/.test(UA);
+  var IS_SAFARI = /Safari/.test(UA) && !/Chrome|CriOS|Edg|OPR|FxiOS/.test(UA);
+  var recognition = null;
+  var recognitionRunning = false;
+  var restartTimer = null;
+  var errorStreak = 0;
+  var restartDelay = 300;
+  var lastStartAttempt = 0;
+  var listenStartedAt = 0;
+  var gotAnyText = false;
+  var weakWarned = false;
+  var noTextWarned = false;
+  var meterFallbackTried = false;
+
+  /* النص المؤقت: على الآيفون مرات الجملة توصل مؤقتة وبعدين يوكف التعرف
+     بدون ما يرسلها نهائية، فإذا سكت المتكلم نعتبرها جملة كاملة ونترجمها.
+     هذا يخلي الجمل القصيرة تنلقط بدل ما تضيع. */
+  var pendingInterim = "";
+  var pendingTimer = null;
+  var lastFinalText = "";
+  var lastFinalAt = 0;
+  function flushPendingInterim(){
+    clearTimeout(pendingTimer);
+    var text = pendingInterim.trim();
+    pendingInterim = "";
+    if(!text || text.length < 2) return;
+    if(text === lastFinalText && Date.now() - lastFinalAt < 3000) return;
+    lastFinalText = text;
+    lastFinalAt = Date.now();
+    els.liveText.textContent = text;
+    handleSentence(text, "mic");
+  }
+  function schedulePendingFlush(){
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(flushPendingInterim, 1400);
+  }
+
+  function createRecognition(){
+    var rec = new SR();
+    rec.lang = LANGS[state.source].locale;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onspeechstart = function(){
+      if(state.listening) setStatus("live", "سمعت صوت، دا أكتب…");
+    };
+    rec.onresult = function(event){
+      errorStreak = 0;
+      restartDelay = 300;
+      if(!gotAnyText) hideBanner();
+      var interim = "";
+      for(var i = event.resultIndex; i < event.results.length; i++){
+        var res = event.results[i];
+        if(res.isFinal){
+          var finalText = res[0].transcript.trim();
+          clearTimeout(pendingTimer);
+          pendingInterim = "";
+          if(finalText){
+            gotAnyText = true;
+            /* الآيفون مرات يكرر نفس الجملة النهائية مرتين */
+            if(finalText === lastFinalText && Date.now() - lastFinalAt < 2500) continue;
+            lastFinalText = finalText;
+            lastFinalAt = Date.now();
+            els.liveText.textContent = finalText;
+            handleSentence(finalText, "mic");
+          }
+        } else {
+          interim += res[0].transcript;
+        }
+      }
+      if(interim.trim()){
+        gotAnyText = true;
+        pendingInterim = interim.trim();
+        els.liveText.innerHTML = "<span class='interim'>" + esc(pendingInterim) + " …</span>";
+        schedulePendingFlush();
+      }
+    };
+    rec.onerror = function(event){
+      if(event.error === "no-speech" || event.error === "aborted") return;
+      errorStreak++;
+      if(event.error === "not-allowed" || event.error === "service-not-allowed"){
+        if(meterActive && !meterFallbackTried){
+          /* بعض أجهزة الآيفون تتعارض بيها قراءة مستوى الصوت ويا التعرف،
+             فنوكّف المؤشر ونخلي المايك كله للتعرف */
+          meterFallbackTried = true;
+          stopMeter("وكفته حتى التعرف يشتغل");
+          showBanner("<b>لاحظت تعارض بالمايك على جهازك</b>، فوكّفت مؤشر مستوى الصوت وخليت المايك للتعرف بس. كمّل حجي وجرّب.", false);
+          return;
+        }
+        stopListening(true);
+        setStatus("err", "المايك محجوب");
+        showBanner("<b>المتصفح حجب المايك.</b> " + (IS_IOS
+          ? "على الآيفون: افتح الصفحة بـ <b>Safari</b> (مو Chrome)، واضغط «سماح» من يطلب المايك. وإذا ما طلب، روح للإعدادات ← Safari ← الميكروفون وخلّيه «اسأل» أو «سماح»."
+          : "اسمح للمايك من إعدادات الموقع، وإذا كنت داخل تطبيق جرّب تفتح الصفحة بالمتصفح مباشرة.") +
+          " بهالأثناء تگدر تجرب الترجمة من الجمل الجاهزة جوة.", true);
+      } else if(event.error === "network"){
+        restartDelay = 1500;
+        showBanner("<b>التعرف على الصوت يحتاج اتصال.</b> تأكد من النت، وراح أعيد المحاولة وحدي.", false);
+      } else if(errorStreak >= 3 && meterActive && !meterFallbackTried){
+        meterFallbackTried = true;
+        stopMeter("وكفته حتى التعرف يشتغل");
+        showBanner("<b>التعرف دا يتعثر</b>، فوكّفت مؤشر مستوى الصوت حتى المايك يركز على التعرف. كمّل حجي وجرّب.", false);
+      } else if(errorStreak >= 6){
+        stopListening(true);
+        setStatus("err", "وكف الاستماع");
+        showBanner("<b>الاستماع وكف بعد عدة محاولات</b> (" + esc(event.error) + "). اضغط ابدأ الاستماع مرة ثانية" +
+          (IS_IOS ? "، وتأكد إنك بـ Safari" : "") + ".", true);
+      }
+    };
+    rec.onend = function(){
+      recognitionRunning = false;
+      /* إذا وكف وبعده عنده نص مؤقت، هاي جملة قصيرة ما كملها المتصفح — نترجمها */
+      if(pendingInterim) flushPendingInterim();
+      if(state.listening && !state.manualStop && !state.speaking){
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(resumeRecognition, restartDelay);
+      }
+    };
+    return rec;
+  }
+  function resumeRecognition(){
+    if(!SR || !state.listening || state.manualStop || recognitionRunning) return;
+    if(state.speaking && state.muteWhileSpeaking) return;
+    var wait = 700 - (Date.now() - lastStartAttempt);
+    if(wait > 0){
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(resumeRecognition, wait);
+      return;
+    }
+    lastStartAttempt = Date.now();
+    try{
+      if(!recognition) recognition = createRecognition();
+      recognition.lang = LANGS[state.source].locale;
+      recognition.start();
+      recognitionRunning = true;
+      if(state.listening && !state.speaking) setStatus("live", "يستمع");
+    }catch(e){
+      recognitionRunning = false;
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(resumeRecognition, 800);
+    }
+  }
+  function pauseRecognition(){
+    clearTimeout(restartTimer);
+    if(recognition && recognitionRunning){
+      try{ recognition.stop(); }catch(e){}
+      recognitionRunning = false;
+    }
+  }
+  function restartRecognition(){
+    clearTimeout(pendingTimer);
+    pendingInterim = "";
+    pauseRecognition();
+    recognition = null;
+    setTimeout(resumeRecognition, 350);
+  }
+
+  /* ---------- مؤشر مستوى صوت المايك ---------- */
+  var micStream = null;
+  var audioCtx = null;
+  var analyser = null;
+  var meterRAF = null;
+  var meterActive = false;
+  var displayLevel = 0;
+  var maxLevel = 0;
+  var lastLevelCat = "";
+  function setLevelUI(level){
+    els.levelFill.style.width = Math.round(level * 100) + "%";
+    var cat, text;
+    if(level < 0.03){ cat = ""; text = "ساكت — ما واصل صوت"; }
+    else if(level < 0.14){ cat = "weak"; text = "واصل ضعيف — قرّب الموبايل"; }
+    else if(level < 0.88){ cat = "good"; text = "واصل زين"; }
+    else { cat = "loud"; text = "عالي كلش — بعّد شوية"; }
+    if(cat + text !== lastLevelCat){
+      lastLevelCat = cat + text;
+      els.levelState.className = "level-state" + (cat ? " " + cat : "");
+      els.levelState.textContent = text;
+    }
+  }
+  function meterLoop(){
+    if(!meterActive || !analyser) return;
+    var rms = 0;
+    if(analyser.getFloatTimeDomainData){
+      var buf = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(buf);
+      var sum = 0;
+      for(var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      rms = Math.sqrt(sum / buf.length);
+    } else {
+      var bytes = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(bytes);
+      var sum2 = 0;
+      for(var j = 0; j < bytes.length; j++){ var v = (bytes[j] - 128) / 128; sum2 += v * v; }
+      rms = Math.sqrt(sum2 / bytes.length);
+    }
+    var level = Math.min(1, rms * 5);
+    if(level > maxLevel) maxLevel = level;
+    displayLevel = Math.max(level, displayLevel * 0.8);
+    setLevelUI(displayLevel);
+    meterRAF = requestAnimationFrame(meterLoop);
+  }
+  function startMeter(){
+    if(meterActive) return;
+    if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+      els.levelState.textContent = "المؤشر ما مدعوم بهذا المتصفح";
+      return;
+    }
+    /* بدون كتم ضوضاء وإلغاء صدى حتى يلقط أصوات الناس البعيدة،
+       ويا رفع تلقائي لمستوى الصوت الضعيف */
+    var constraints = { audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:true } };
+    navigator.mediaDevices.getUserMedia(constraints).catch(function(){
+      return navigator.mediaDevices.getUserMedia({ audio:true });
+    }).then(function(stream){
+      if(!state.listening){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+      micStream = stream;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC){ els.levelState.textContent = "المؤشر ما مدعوم بهذا المتصفح"; return; }
+      audioCtx = new AC();
+      if(audioCtx.resume) audioCtx.resume();
+      var src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      meterActive = true;
+      displayLevel = 0;
+      meterLoop();
+      var track = stream.getAudioTracks()[0];
+      if(track) track.addEventListener("ended", function(){
+        if(state.listening) showBanner("<b>المايك انفصل.</b> إذا لابس سماعة بلوتوث، تأكد إنها متصلة، أو افصلها وجرّب بمايك الموبايل.", false);
+      });
+    }).catch(function(err){
+      els.levelState.textContent = "ما گدرت أوصل للمايك";
+      if(err && (err.name === "NotAllowedError" || err.name === "SecurityError")){
+        showBanner("<b>المايك محجوب.</b> " + (IS_IOS
+          ? "افتح الصفحة بـ <b>Safari</b> واضغط «سماح» من يطلب المايك، أو من الإعدادات ← Safari ← الميكروفون."
+          : "اسمح للمايك من إعدادات الموقع بالمتصفح."), true);
+      } else if(err && err.name === "NotFoundError"){
+        showBanner("<b>ما لگيت مايك على هذا الجهاز.</b> إذا لابس سماعة، تأكد إنها متصلة زين.", true);
+      }
+    });
+  }
+  function stopMeter(note){
+    meterActive = false;
+    if(meterRAF) cancelAnimationFrame(meterRAF);
+    meterRAF = null;
+    if(micStream){ micStream.getTracks().forEach(function(t){ t.stop(); }); micStream = null; }
+    if(audioCtx){ try{ audioCtx.close(); }catch(e){} audioCtx = null; }
+    analyser = null;
+    displayLevel = 0;
+    els.levelFill.style.width = "0%";
+    lastLevelCat = "";
+    els.levelState.className = "level-state";
+    els.levelState.textContent = note || "ما بدأ بعد";
+  }
+
+  /* حارس الاستماع: إذا وكف التعرف لأي سبب نرجع نشغّله وحدنا،
+     وإذا الصوت ضعيف أو واصل بدون نص ننبّه برسالة واضحة */
+  setInterval(function(){
+    if(!state.listening || state.manualStop) return;
+    if(SR && !state.speaking && !recognitionRunning && Date.now() - lastStartAttempt > 1600){
+      resumeRecognition();
+    }
+    if(gotAnyText || state.speaking) return;
+    var elapsed = Date.now() - listenStartedAt;
+    if(elapsed > 7000 && meterActive && maxLevel < 0.07 && !weakWarned){
+      weakWarned = true;
+      showBanner("<b>المايك ما دا يلقط صوت واضح</b> — المؤشر جوة زر المايك بالكاد يتحرك. قرّب الموبايل من اللي يحجي، وشيل الكفر إذا مغطي المايك، وتأكد إن السماعة ما ماخذة المايك منها. من يتحرك المؤشر للأخضر يعني صوتك واصل.", false);
+    } else if(elapsed > 11000 && meterActive && maxLevel >= 0.14 && !noTextWarned){
+      noTextWarned = true;
+      showBanner("<b>الصوت واصل زين بس التعرف ما دا يحوّله لنص.</b> تأكد إن الكلام بـ" + LANGS[state.source].name +
+        " لأن الاستماع مضبوط عليها هسة" + (IS_IOS ? "، وإنك فاتح الصفحة بـ <b>Safari</b> مو Chrome — كروم الآيفون ضعيف بالمايك" : "") +
+        ". جرّب جملة قصيرة وبعدها سكوت ثانية.", false);
+    } else if(elapsed > 14000 && !meterActive && !noTextWarned){
+      noTextWarned = true;
+      showBanner("<b>بعد ما سمعت أي نص.</b> قرّب الموبايل واحجي بـ" + LANGS[state.source].name +
+        " جملة قصيرة وبعدها اسكت ثانية" + (IS_IOS ? "، وتأكد إنك بـ <b>Safari</b>" : "") + ".", false);
+    }
+  }, 1000);
+
+  /* إبقاء الشاشة مشتغلة */
+  var wakeLock = null;
+  function requestWakeLock(){
+    if(!state.keepAwake || !("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function(lock){
+      wakeLock = lock;
+      lock.addEventListener("release", function(){ wakeLock = null; });
+    }).catch(function(){});
+  }
+  function releaseWakeLock(){
+    if(wakeLock){ wakeLock.release().catch(function(){}); wakeLock = null; }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible" && state.listening){
+      requestWakeLock();
+      if(audioCtx && audioCtx.resume) audioCtx.resume();
+      resumeRecognition();
+    }
+  });
+
+  function unsupportedMessage(){
+    if(IS_IOS && IS_CHROME_IOS){
+      return "<b>Chrome على الآيفون ما يدعم التعرف على الصوت زين.</b> انسخ رابط الصفحة وافتحه بـ <b>Safari</b>، هناك المايك يشتغل. هسة شغّلت لك مؤشر مستوى الصوت بس حتى تتأكد إن المايك واصل، والترجمة من الجمل الجاهزة والكتابة تشتغل هنا.";
+    }
+    if(IS_IOS){
+      return "<b>هذا المتصفح على الآيفون ما يدعم التعرف على الصوت.</b> افتح الصفحة بـ <b>Safari</b> وحدّث iOS إذا قديم. هسة شغّلت لك مؤشر مستوى الصوت بس حتى تتأكد إن المايك واصل، والترجمة من الجمل الجاهزة والكتابة تشتغل هنا.";
+    }
+    return "<b>هذا المتصفح ما يدعم التعرف على الصوت.</b> جرّب Chrome على أندرويد أو كمبيوتر. هسة شغّلت لك مؤشر مستوى الصوت بس حتى تتأكد إن المايك واصل، والترجمة من الجمل الجاهزة والكتابة تشتغل هنا.";
+  }
+  function startListening(){
+    hideBanner();
+    state.listening = true;
+    state.manualStop = false;
+    errorStreak = 0;
+    restartDelay = 300;
+    listenStartedAt = Date.now();
+    gotAnyText = false;
+    weakWarned = false;
+    noTextWarned = false;
+    meterFallbackTried = false;
+    maxLevel = 0;
+    lastFinalText = "";
+    pendingInterim = "";
+    els.micBtn.classList.add("listening");
+    els.micBtn.setAttribute("aria-pressed", "true");
+    els.micBtn.setAttribute("aria-label", "وكّف الاستماع");
+    els.micLabel.textContent = "دا أسمع… اضغط حتى توكّف";
+    els.micHint.textContent = "أترجم " + LANGS[state.source].name + " بس" +
+      (state.ignore !== "none" ? "، وأتجاهل " + LANGS[state.ignore].name : "") +
+      ". احجي جملة قصيرة واسكت ثانية، وراقب مؤشر الصوت جوة.";
+    requestWakeLock();
+    if(!SR){
+      setStatus("err", "التعرف ما مدعوم هنا");
+      showBanner(unsupportedMessage(), true);
+      startMeter();
+      return;
+    }
+    setStatus("live", "يستمع");
+    resumeRecognition();
+    /* المؤشر بعد التعرف بثانية حتى ما يتعارض وياه ببداية التشغيل */
+    setTimeout(function(){ if(state.listening && !meterFallbackTried) startMeter(); }, 900);
+  }
+  function stopListening(silent){
+    state.listening = false;
+    state.manualStop = true;
+    clearTimeout(pendingTimer);
+    pendingInterim = "";
+    pauseRecognition();
+    stopMeter();
+    releaseWakeLock();
+    els.micBtn.classList.remove("listening");
+    els.micBtn.setAttribute("aria-pressed", "false");
+    els.micBtn.setAttribute("aria-label", "ابدأ الاستماع");
+    els.micLabel.textContent = "ابدأ الاستماع";
+    els.micHint.textContent = "اضغط واسمح للمايك، وبعدها خليه يسمع الجلسة كلها";
+    if(!silent) setStatus("", "جاهز");
+  }
+  els.micBtn.addEventListener("click", function(){
+    if(state.listening) stopListening(false); else startListening();
+  });
+
+  /* ---------- مفاتيح الإعدادات ---------- */
+  function bindSwitch(id, key, onChange){
+    var el = $(id);
+    el.addEventListener("click", function(){
+      state[key] = !state[key];
+      el.setAttribute("aria-checked", state[key] ? "true" : "false");
+      if(onChange) onChange(state[key]);
+    });
+  }
+  bindSwitch("swSpeak", "speak", function(on){
+    if(!on && "speechSynthesis" in window){ window.speechSynthesis.cancel(); speakQueue = []; state.speaking = false; if(state.listening) resumeRecognition(); }
+  });
+  bindSwitch("swMute", "muteWhileSpeaking");
+  bindSwitch("swWake", "keepAwake", function(on){
+    if(on && state.listening) requestWakeLock(); else releaseWakeLock();
+  });
+
+  els.voiceSelect.addEventListener("change", function(){ state.voiceURI = els.voiceSelect.value; });
+  els.rateRange.addEventListener("input", function(){
+    state.rate = parseFloat(els.rateRange.value);
+    els.rateVal.textContent = state.rate < 0.9 ? "بطيئة" : state.rate > 1.1 ? "سريعة" : "طبيعية";
+  });
+  $("testVoiceBtn").addEventListener("click", function(){
+    var wasSpeak = state.speak; state.speak = true;
+    speak(state.target === "ar"
+      ? "مرحباً نشوان، هذا صوت الترجمة. إذا سمعتني بالسماعة، فكل شيء جاهز."
+      : "Hallo Nashwan, das ist die Stimme der Übersetzung. Wenn du mich im Kopfhörer hörst, ist alles bereit.");
+    state.speak = wasSpeak;
+  });
+
+  /* ---------- التجربة اليدوية ---------- */
+  els.manualForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var text = els.manualInput.value.trim();
+    if(!text) return;
+    els.liveText.textContent = text;
+    handleSentence(text, "manual");
+    els.manualInput.value = "";
+  });
+  $("clearBtn").addEventListener("click", function(){
+    els.feed.innerHTML = "<div class='empty' id='feedEmpty'>انمسح الكل. ابدأ الاستماع أو جرّب جملة جاهزة فوق.</div>";
+    els.feedEmpty = $("feedEmpty");
+    els.latestText.innerHTML = "<span class='placeholder'>الترجمة تطلع هنا بخط كبير، وتنطق بالسماعة</span>";
+  });
+
+  /* ---------- فحص الجهاز ---------- */
+  function diagRow(label, ok, note){
+    var cls = ok === true ? "ok" : ok === false ? "no" : "maybe";
+    var word = ok === true ? "يشتغل" : ok === false ? "ما يشتغل" : "حسب الجهاز";
+    return "<tr><td>" + label + "</td><td><span class='" + cls + "'>" + word + "</span>" +
+      (note ? " — " + note : "") + "</td></tr>";
+  }
+  function renderDiag(){
+    var isChrome = /Chrome/.test(UA) && !IS_CHROME_IOS && !/Edg|OPR/.test(UA);
+    var rows = "";
+    rows += diagRow("التعرف على الصوت (المايك)", !!SR,
+      SR ? "المتصفح يدعمه، بس يحتاج إذن مايك واتصال" :
+        IS_IOS ? "افتح الصفحة بـ Safari على الآيفون" : "جرّب Chrome على أندرويد");
+    rows += diagRow("مؤشر مستوى صوت المايك",
+      (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? true : false,
+      "يوريك إذا صوتك واصل أثناء الاستماع");
+    rows += diagRow("نطق الترجمة بالسماعة", "speechSynthesis" in window,
+      "speechSynthesis" in window ? "الأصوات المتوفرة تعتمد على جهازك" : "");
+    rows += diagRow("كاشف لغة على الجهاز (للتجاهل الدقيق)", "LanguageDetector" in window ? true : null,
+      "LanguageDetector" in window ? "التجاهل يكون أدق" : "نستعمل تخمين بالكلمات المفتاحية بداله");
+    rows += diagRow("مترجم على الجهاز (بدون نت)", "Translator" in window ? true : null,
+      "Translator" in window ? "قد ينزّل نموذج لغة أول مرة" : "نستعمل ترجمة أونلاين بداله");
+    rows += diagRow("إبقاء الشاشة مشتغلة", "wakeLock" in navigator ? true : null, "");
+    rows += diagRow("الاتصال بالإنترنت", navigator.onLine, navigator.onLine ? "" : "الترجمة الأونلاين تحتاج نت");
+    rows += diagRow("المتصفح",
+      (isChrome || (IS_IOS && IS_SAFARI)) ? true : IS_CHROME_IOS ? false : null,
+      IS_CHROME_IOS ? "Chrome على الآيفون — المايك ضعيف بيه، استعمل Safari" :
+      IS_IOS && IS_SAFARI ? "Safari على الآيفون — أحسن خيار لجهازك" :
+      isChrome ? "Chrome — أحسن خيار لهذا النموذج" : "التجربة قد تكون أضعف بهذا المتصفح");
+    $("diagTable").innerHTML = rows;
+  }
+
+  /* ---------- بدء ---------- */
+  renderPickers();
+  renderDiag();
+  if(!SR){
+    els.micHint.textContent = IS_IOS
+      ? "التعرف على الصوت ما مدعوم هنا — افتح الصفحة بـ Safari. اضغط الزر حتى تختبر وصول صوتك للمايك بالمؤشر"
+      : "التعرف على الصوت ما مدعوم بهذا المتصفح — جرّب Chrome. اضغط الزر حتى تختبر وصول صوتك للمايك بالمؤشر";
+  } else if(IS_CHROME_IOS){
+    els.micHint.textContent = "تنبيه: Chrome على الآيفون ضعيف بالمايك — Safari أحسن. أو كمّل هنا وراقب مؤشر الصوت";
+  }
+})();
+</script>
+</body>
+</html>
