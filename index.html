@@ -129,6 +129,20 @@
   }
   .level-scale{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
   .live-text .interim{color:var(--muted)}
+  /* مؤشر الازدواج: مايك وسماعة بنفس الوقت */
+  .duplex{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .duplex .dchip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);
+    background:var(--panel2);color:var(--muted);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:700;transition:all .2s}
+  .duplex .dchip .ddot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+  .duplex .dchip.on{color:var(--ink);border-color:var(--green);background:var(--green-soft)}
+  .duplex .dchip.on .ddot{background:var(--green);animation:blink 1.1s infinite}
+  .duplex .dchip.spk.on{border-color:var(--teal);background:var(--teal-soft)}
+  .duplex .dchip.spk.on .ddot{background:var(--teal)}
+  @media (prefers-reduced-motion: reduce){.duplex .dchip.on .ddot{animation:none}}
+  .live-trans{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:none}
+  .live-trans.show{display:block}
+  .live-trans .cap{color:var(--teal)}
+  .live-trans-text{font-size:18px;font-weight:600;color:var(--muted);word-break:break-word}
 
   .banner{
     display:none;border-radius:14px;padding:13px 16px;font-size:14.5px;margin-top:16px;
@@ -231,7 +245,7 @@
   <header class="head">
     <div>
       <h1>مترجم <span class="accent">فوري</span></h1>
-      <p>حط سماعة بأذن وحدة، اختار اللغة اللي تريد تترجمها بس، وكل جملة تنحجي بيها توصلك بالعربي صوت ونص. باقي اللغات يتجاهلها ويسكت.</p>
+      <p>حط سماعة بأذن وحدة، اختار اللغة اللي تريد تترجمها بس، والمايك والسماعة يشتغلون <b>بنفس الوقت</b>: يسمع، يترجم بنفس اللحظة، ويكمل يسمع أثناء ما ينطق الترجمة. باقي اللغات يتجاهلها ويسكت.</p>
     </div>
     <div class="status" id="statusPill" role="status"><span class="dot"></span><span id="statusText">جاهز</span></div>
   </header>
@@ -262,6 +276,10 @@
       </button>
       <div class="mic-label" id="micLabel">ابدأ الاستماع</div>
       <div class="mic-hint" id="micHint">اضغط واسمح للمايك، وبعدها خليه يسمع الجلسة كلها</div>
+      <div class="duplex" aria-label="حالة المايك والسماعة">
+        <span class="dchip" id="duplexMic"><span class="ddot"></span>المايك يسمع</span>
+        <span class="dchip spk" id="duplexSpk"><span class="ddot"></span>السماعة تنطق</span>
+      </div>
       <div class="level-wrap" aria-label="مستوى صوت المايك">
         <div class="level-head">
           <span class="level-name">مستوى صوت المايك</span>
@@ -278,6 +296,10 @@
       <div class="live-box">
         <div class="cap">دا أسمع هسة…</div>
         <div class="live-text" id="liveText" dir="auto"><span class="placeholder">الكلام اللي ينحجي يطلع هنا مباشرة</span></div>
+        <div class="live-trans" id="liveTransBox">
+          <div class="cap">ترجمة لحظية — قبل ما تخلص الجملة</div>
+          <div class="live-trans-text" id="liveTransText" dir="auto"></div>
+        </div>
       </div>
       <div class="latest">
         <div class="cap">آخر ترجمة</div>
@@ -296,8 +318,8 @@
         <button class="switch" id="swSpeak" role="switch" aria-checked="true" aria-label="انطق الترجمة بالسماعة"><span class="track"></span><span class="knob"></span></button>
       </div>
       <div class="toggle-row">
-        <div class="t-text"><b>سكّت المايك أثناء النطق</b><span>حتى ما يسمع ترجمته ويرجع يترجمها. إذا لابس سماعة، الأفضل تخليه مشتغل</span></div>
-        <button class="switch" id="swMute" role="switch" aria-checked="true" aria-label="سكّت المايك أثناء النطق"><span class="track"></span><span class="knob"></span></button>
+        <div class="t-text"><b>سكّت المايك أثناء النطق (اختياري)</b><span>مطفي افتراضياً حتى المايك والسماعة يشتغلون بنفس الوقت ويسمع الجملة الجاية أثناء النطق. شغّله بس إذا ما لابس سماعة والصدى دا يلخبط الترجمة</span></div>
+        <button class="switch" id="swMute" role="switch" aria-checked="false" aria-label="سكّت المايك أثناء النطق"><span class="track"></span><span class="knob"></span></button>
       </div>
       <div class="toggle-row">
         <div class="t-text"><b>خلّي الشاشة مشتغلة</b><span>حتى ما تنطفي الشاشة ويوكف الاستماع بنص الجلسة</span></div>
@@ -345,9 +367,10 @@
   <section class="card" aria-label="نصائح للجلسة">
     <h2>حتى تشتغل زين بالجلسة</h2>
     <ul class="tips">
-      <li><b>سماعة بأذن وحدة بس</b>، والأذن الثانية خليها تسمع الناس حتى ما تنعزل عن الحديث.</li>
+      <li><b>سماعة بأذن وحدة بس</b>، والأذن الثانية خليها تسمع الناس حتى ما تنعزل عن الحديث. السماعة مهمة هنا لأن المايك يبقى يسمع أثناء النطق: صوت الترجمة يروح لأذنك مباشرة وما يرجع للمايك، فيقل الصدى هواية.</li>
+      <li>بدون سماعة الصوت يطلع من سماعة التلفون والمايك قد يلقطه ويرجع يترجمه — النموذج يفلتر النص العربي وأي كلام يطابق آخر ترجمة منطوقة، بس الفلترة مو كاملة. إذا لخبطك الصدى، شغّل خيار «سكّت المايك أثناء النطق» من الإعدادات.</li>
       <li>قرّب الموبايل من اللي يحجون، وخلي المايك مو مغطى — على الطاولة بنص الجلسة أحسن مكان. <b>مؤشر مستوى الصوت</b> جوة زر المايك يوريك مباشرة إذا الصوت واصل: لازم يتحرك للأخضر ويا الكلام.</li>
-      <li>الاستماع مضبوط على اللغة اللي اخترتها للترجمة بس، فإذا تختبر بنفسك احجي بيها هي. الجمل القصيرة تنلقط أحسن: جملة وبعدها سكوت ثانية، والترجمة توصل بعدها مباشرة.</li>
+      <li>الاستماع مضبوط على اللغة اللي اخترتها للترجمة بس، فإذا تختبر بنفسك احجي بيها هي. الترجمة تبدأ من المقاطع المؤقتة قبل ما تخلص الجملة، والمايك ما يوكف أثناء النطق — فالكلام اللي ينحجي أثناء الترجمة ينلقط هم.</li>
       <li>على <b>الآيفون افتح الصفحة بـ Safari</b> مو Chrome — كروم الآيفون ضعيف بالمايك. وعلى أندرويد أحسن شي Chrome. إذا المايك انحجب داخل التطبيق، افتح الصفحة بالمتصفح واسمح للمايك.</li>
       <li>إذا وكف الاستماع وحده بنص الجلسة، يرجع يشتغل وحده خلال ثانية أو ثنتين — ما تحتاج تضغط شي.</li>
       <li>إذا اختلطت لغتين بنفس الجملة، مرات يغلط بالتجاهل — لهذا النص الأصلي يبقى ظاهر حتى تراجعه.</li>
@@ -409,7 +432,7 @@
   var state = {
     source:"tr", ignore:"de", target:"ar",
     listening:false, speaking:false, manualStop:false,
-    speak:true, muteWhileSpeaking:true, keepAwake:true, rate:1,
+    speak:true, muteWhileSpeaking:false, keepAwake:true, rate:1,
     voiceURI:"", engineUsed:""
   };
 
@@ -419,6 +442,8 @@
     sourceChips:$("sourceChips"), ignoreChips:$("ignoreChips"), targetChips:$("targetChips"),
     flow:$("flowSummary"), micBtn:$("micBtn"), micLabel:$("micLabel"), micHint:$("micHint"),
     levelFill:$("levelFill"), levelState:$("levelState"),
+    duplexMic:$("duplexMic"), duplexSpk:$("duplexSpk"),
+    liveTransBox:$("liveTransBox"), liveTransText:$("liveTransText"),
     banner:$("banner"), liveText:$("liveText"), latestText:$("latestText"),
     feed:$("feed"), feedEmpty:$("feedEmpty"), samples:$("samples"),
     manualForm:$("manualForm"), manualInput:$("manualInput"),
@@ -466,7 +491,7 @@
     }, "", function(c){ return LANGS[c].short; });
 
     var src = LANGS[state.source], tgt = LANGS[state.target];
-    var html = "أسمع <b>" + src.name + "</b> <span class='arrow'>←</span> أترجمها إلى <b>" + tgt.name + "</b> وأنطقها بالسماعة";
+    var html = "المايك والسماعة بنفس الوقت: أسمع <b>" + src.name + "</b> <span class='arrow'>←</span> أترجمها لحظياً إلى <b>" + tgt.name + "</b> وأنطقها بالسماعة وأكمل أسمع";
     if(state.ignore !== "none"){
       html += " &nbsp;·&nbsp; <span class='skip'>وإذا سمعت " + LANGS[state.ignore].name + " أتجاهلها وأسكت</span>";
     }
@@ -477,6 +502,9 @@
   function onLangChange(){
     renderPickers();
     translatorCache = {};
+    handledSegments = [];
+    pendingInterim = "";
+    hideLiveTrans();
     if(state.listening){ restartRecognition(); }
   }
 
@@ -615,40 +643,80 @@
 
   /* ---------- النطق ---------- */
   var speakQueue = [];
-  function refreshVoices(){
-    if(!("speechSynthesis" in window)) return;
-    var voices = window.speechSynthesis.getVoices().filter(function(v){
-      return v.lang && v.lang.toLowerCase().indexOf(state.target) === 0;
-    });
-    var current = els.voiceSelect.value;
-    els.voiceSelect.innerHTML = "<option value=''>الصوت الافتراضي للجهاز</option>";
-    voices.forEach(function(v){
-      var o = document.createElement("option");
-      o.value = v.voiceURI;
-      o.textContent = v.name + " (" + v.lang + ")";
-      els.voiceSelect.appendChild(o);
-    });
-    if(current) els.voiceSelect.value = current;
-    if(!voices.length){
-      var o2 = document.createElement("option");
-      o2.value = ""; o2.disabled = true;
-      o2.textContent = "ما لگيت صوت " + LANGS[state.target].short + " على هذا الجهاز";
-      els.voiceSelect.appendChild(o2);
-    }
+  /* ترتيب النطق: الجمل تترجم بالتوازي حتى تكون أسرع، بس تنطق بترتيب سماعها */
+  var sentenceSeq = 0;
+  var nextSpeakSeq = 1;
+  var pendingSpeak = {};
+  /* آخر ترجمات منطوقة — لفلترة الصدى إذا رجع صوت السماعة للمايك */
+  var spokenLog = [];
+  function normalizeText(t){
+    return (t || "").toLowerCase()
+      .replace(/[\u064B-\u065F\u0670]/g, "")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ").trim();
   }
-  if("speechSynthesis" in window){
-    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  function tokenSet(t){
+    var set = {};
+    normalizeText(t).split(" ").forEach(function(w){ if(w) set[w] = true; });
+    return set;
+  }
+  /* صدى؟ نص عربي (إذا المصدر مو عربي/فارسي/أردو) أو كلام يطابق آخر ترجمة منطوقة */
+  function isEchoText(text){
+    var t = (text || "").trim();
+    if(!t) return false;
+    if(state.source !== "ar" && state.source !== "fa" && state.source !== "ur"){
+      var arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
+      var letters = (t.match(/\p{L}/gu) || []).length;
+      if(letters && arabic / letters > 0.35) return true;
+    }
+    var norm = normalizeText(t);
+    if(!norm) return false;
+    var now = Date.now();
+    for(var i = 0; i < spokenLog.length; i++){
+      var sp = spokenLog[i];
+      if(now - (sp.endedAt || sp.startedAt) > 6000) continue;
+      if(sp.norm && (sp.norm.indexOf(norm) !== -1 || norm.indexOf(sp.norm) !== -1)) return true;
+      var words = norm.split(" ");
+      if(words.length >= 2){
+        var hits = 0;
+        words.forEach(function(w){ if(sp.tokens[w]) hits++; });
+        if(hits / words.length >= 0.6) return true;
+      }
+    }
+    return false;
+  }
+  function updateDuplexUI(){
+    if(els.duplexMic) els.duplexMic.className = "dchip" + (state.listening ? " on" : "");
+    if(els.duplexSpk) els.duplexSpk.className = "dchip spk" + (state.speaking ? " on" : "");
   }
   function speak(text){
     if(!state.speak || !("speechSynthesis" in window)) return;
     speakQueue.push(text);
     pumpSpeakQueue();
   }
+  /* جملة مترجمة (أو متجاهلة/فاشلة) جاهزة — انطقها بترتيبها */
+  function resolveSpeakSeq(seq, text){
+    if(seq == null){ if(text) speak(text); return; }
+    pendingSpeak[seq] = text || null;
+    while(Object.prototype.hasOwnProperty.call(pendingSpeak, nextSpeakSeq)){
+      var t = pendingSpeak[nextSpeakSeq];
+      delete pendingSpeak[nextSpeakSeq];
+      nextSpeakSeq++;
+      if(t && state.speak && "speechSynthesis" in window) speakQueue.push(t);
+    }
+    pumpSpeakQueue();
+  }
   function pumpSpeakQueue(){
     if(state.speaking || !speakQueue.length) return;
     var text = speakQueue.shift();
     state.speaking = true;
+    updateDuplexUI();
+    /* المايك يبقى يسمع أثناء النطق افتراضياً — الكتم خيار اختياري بس */
     if(state.muteWhileSpeaking && state.listening) pauseRecognition();
+    if(state.listening) setStatus("live", state.muteWhileSpeaking ? "ينطق الترجمة…" : "يسمع وينطق بنفس الوقت");
+    var entry = {text:text, norm:normalizeText(text), tokens:tokenSet(text), startedAt:Date.now(), endedAt:0};
+    spokenLog.unshift(entry);
+    if(spokenLog.length > 3) spokenLog.length = 3;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = LANGS[state.target].locale;
     u.rate = state.rate;
@@ -656,10 +724,18 @@
     var chosen = voices.filter(function(v){ return v.voiceURI === state.voiceURI; })[0] ||
                  voices.filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf(state.target) === 0; })[0];
     if(chosen) u.voice = chosen;
+    var finished = false;
     var done = function(){
+      if(finished) return;
+      finished = true;
+      entry.endedAt = Date.now();
       state.speaking = false;
-      if(state.listening && !state.manualStop) resumeRecognition();
-      pumpSpeakQueue();
+      updateDuplexUI();
+      if(speakQueue.length){ pumpSpeakQueue(); return; }
+      if(state.listening && !state.manualStop){
+        setStatus("live", "يستمع");
+        resumeRecognition();
+      }
     };
     u.onend = done;
     u.onerror = done;
@@ -699,19 +775,26 @@
   }
 
   /* ---------- معالجة جملة وحدة ---------- */
-  var processing = Promise.resolve();
+  /* بدون طابور متسلسل: كل جملة/مقطع يترجم فوراً بالتوازي ويا الاستماع والنطق،
+     والنطق وحده يبقى مرتباً بترتيب السماع (resolveSpeakSeq) */
   function handleSentence(rawText, origin){
     var text = (rawText || "").trim();
     if(!text) return;
-    processing = processing.then(function(){ return processSentence(text, origin); })
-      .catch(function(){ /* كل جملة تعالج خطأها بنفسها */ });
+    var seq = ++sentenceSeq;
+    processSentence(text, origin, seq).catch(function(){ resolveSpeakSeq(seq, null); });
   }
-  function processSentence(text, origin){
-    setStatus("busy", "دا أفحص اللغة…");
+  function processSentence(text, origin, seq){
+    if(!(state.speaking && state.listening)) setStatus("busy", "دا أفحص اللغة…");
     return detectLang(text).then(function(det){
       var detectedName = det.lang && LANGS[det.lang] ? LANGS[det.lang].name : null;
       var shouldSkip = false, skipReason = "";
-      if(state.ignore !== "none" && det.lang === state.ignore && det.conf >= 0.45){
+      if(origin === "mic" && isEchoText(text)){
+        shouldSkip = true;
+        skipReason = "تجاهلتها — هذا صدى صوت الترجمة راجع للمايك";
+      } else if(det.lang && det.lang === state.target && state.target !== state.source && det.conf >= 0.45){
+        shouldSkip = true;
+        skipReason = "تجاهلتها — هاي " + LANGS[state.target].name + "، شكلها صدى الترجمة";
+      } else if(state.ignore !== "none" && det.lang === state.ignore && det.conf >= 0.45){
         shouldSkip = true;
         skipReason = "تجاهلتها — هاي " + LANGS[state.ignore].name + " مثل ما اخترت";
       } else if(det.lang && det.lang !== state.source && det.conf >= 0.78){
@@ -722,19 +805,20 @@
         var e1 = addEntry(text, "skipped");
         e1.querySelector(".trans").textContent = skipReason + ".";
         setBadge(e1, "skipped", "تم التجاهل");
-        setStatus(state.listening ? "live" : "", state.listening ? "يستمع — تجاهلت جملة" : "جاهز");
+        if(!state.speaking) setStatus(state.listening ? "live" : "", state.listening ? "يستمع — تجاهلت جملة" : "جاهز");
+        resolveSpeakSeq(seq, null);
         return null;
       }
       var entry = addEntry(text, "pending");
-      setStatus("busy", "دا أترجم…");
+      if(!(state.speaking && state.listening)) setStatus("busy", "دا أترجم…");
       return translateText(text, state.source, state.target).then(function(translated){
         entry.querySelector(".trans").textContent = translated;
         setBadge(entry, "", "تُرجمت" + (state.engineUsed ? " · " + state.engineUsed : ""));
         addReplay(entry, translated);
         els.latestText.textContent = translated;
         els.latestText.setAttribute("dir", state.target === "ar" ? "rtl" : "ltr");
-        setStatus(state.listening ? "live" : "", state.listening ? "يستمع" : "جاهز");
-        speak(translated);
+        if(!state.speaking) setStatus(state.listening ? "live" : "", state.listening ? "يستمع" : "جاهز");
+        resolveSpeakSeq(seq, translated);
       }).catch(function(){
         entry.querySelector(".trans").textContent = "ما گدرت أترجم هاي الجملة. تأكد من الاتصال وجرّب مرة ثانية.";
         setBadge(entry, "failed", "فشلت الترجمة");
@@ -742,7 +826,8 @@
         retry.type = "button"; retry.className = "icon-btn"; retry.textContent = "حاول مرة ثانية";
         retry.addEventListener("click", function(){ entry.remove(); handleSentence(text, origin); });
         entry.querySelector(".actions").appendChild(retry);
-        setStatus("err", "الترجمة ما اشتغلت");
+        resolveSpeakSeq(seq, null);
+        if(!state.speaking) setStatus("err", "الترجمة ما اشتغلت");
       });
     });
   }
@@ -765,27 +850,105 @@
   var noTextWarned = false;
   var meterFallbackTried = false;
 
-  /* النص المؤقت: على الآيفون مرات الجملة توصل مؤقتة وبعدين يوكف التعرف
-     بدون ما يرسلها نهائية، فإذا سكت المتكلم نعتبرها جملة كاملة ونترجمها.
-     هذا يخلي الجمل القصيرة تنلقط بدل ما تضيع. */
+  /* ترجمة لحظية للمقاطع: النص المؤقت يترجم قبل ما تخلص الجملة —
+     عند علامة ترقيم/فاصلة، أو جملة طويلة، أو سكوت قصير (700ms).
+     المقاطع المترجمة تنحفظ حتى تنشال من النص النهائي وما تتكرر. */
   var pendingInterim = "";
   var pendingTimer = null;
   var lastFinalText = "";
   var lastFinalAt = 0;
+  var handledSegments = []; /* {norm, words, at, consumedAt} */
+  var speculativeTimer = null;
+  var speculativeText = "";
+  function rememberHandled(text){
+    handledSegments.push({norm:normalizeText(text), words:text.trim().split(/\s+/).length, at:Date.now(), consumedAt:0});
+    if(handledSegments.length > 12) handledSegments.shift();
+  }
+  /* شيل بداية النص إذا سبق وترجمناها كمقطع مؤقت، وارجع بالباقي بس */
+  function stripHandled(text){
+    var rest = (text || "").trim();
+    var guard = 0;
+    while(rest && guard++ < 6){
+      var words = rest.split(/\s+/);
+      var normWords = normalizeText(rest).split(" ");
+      var stripped = false;
+      for(var i = 0; i < handledSegments.length; i++){
+        var h = handledSegments[i];
+        if(Date.now() - h.at > 20000) continue;
+        if(h.consumedAt && Date.now() - h.consumedAt > 2500) continue;
+        if(!h.norm || words.length < h.words) continue;
+        var headNorm = normWords.slice(0, h.words).join(" ");
+        var hWords = h.norm.split(" ");
+        var hits = 0;
+        for(var j = 0; j < hWords.length; j++){ if(normWords[j] === hWords[j]) hits++; }
+        if(headNorm === h.norm || (hWords.length >= 3 && hits / hWords.length >= 0.7)){
+          rest = words.slice(h.words).join(" ").trim();
+          stripped = true;
+          break;
+        }
+      }
+      if(!stripped) break;
+    }
+    return rest;
+  }
+  function sendSegment(text){
+    var t = stripHandled(text);
+    if(!t || t.length < 2) return;
+    if(isEchoText(t)){
+      setStatus("live", "يستمع — تجاهلت صدى الترجمة");
+      return;
+    }
+    rememberHandled(t);
+    els.liveText.textContent = t;
+    hideLiveTrans();
+    handleSentence(t, "mic");
+  }
   function flushPendingInterim(){
     clearTimeout(pendingTimer);
     var text = pendingInterim.trim();
     pendingInterim = "";
     if(!text || text.length < 2) return;
     if(text === lastFinalText && Date.now() - lastFinalAt < 3000) return;
-    lastFinalText = text;
-    lastFinalAt = Date.now();
-    els.liveText.textContent = text;
-    handleSentence(text, "mic");
+    sendSegment(text);
   }
   function schedulePendingFlush(){
     clearTimeout(pendingTimer);
-    pendingTimer = setTimeout(flushPendingInterim, 1400);
+    pendingTimer = setTimeout(flushPendingInterim, 700);
+  }
+  function hideLiveTrans(){
+    speculativeText = "";
+    if(els.liveTransBox) els.liveTransBox.className = "live-trans";
+  }
+  /* ترجمة استباقية للمقطع المؤقت: تنعرض لحظياً وتنحفظ بالكاش،
+     فمن يجي النص النهائي تكون الترجمة جاهزة وتنطق فوراً */
+  function scheduleSpeculative(text){
+    var t = stripHandled(text);
+    if(!t || t.split(/\s+/).length < 3 || isEchoText(t)) return;
+    if(t === speculativeText) return;
+    clearTimeout(speculativeTimer);
+    speculativeTimer = setTimeout(function(){
+      speculativeText = t;
+      detectLang(t).then(function(det){
+        if(state.ignore !== "none" && det.lang === state.ignore && det.conf >= 0.45) return null;
+        if(det.lang && det.lang === state.target && det.conf >= 0.45) return null;
+        return translateText(t, state.source, state.target);
+      }).then(function(out){
+        if(!out || speculativeText !== t) return;
+        els.liveTransText.textContent = out;
+        els.liveTransText.setAttribute("dir", state.target === "ar" ? "rtl" : "ltr");
+        els.liveTransBox.className = "live-trans show";
+      }).catch(function(){});
+    }, 550);
+  }
+  /* مقطع مكتمل داخل النص المؤقت؟ علامة ترقيم أو جملة طويلة */
+  function earlyClause(text){
+    var m = text.match(/^(.{8,}?[.!?؟،,;:])\s+(\S.*)$/);
+    if(m && m[1].trim().split(/\s+/).length >= 3) return {head:m[1].trim(), rest:m[2].trim()};
+    var words = text.trim().split(/\s+/);
+    if(words.length >= 13){
+      return {head:words.slice(0, 8).join(" "), rest:words.slice(8).join(" ")};
+    }
+    return null;
   }
 
   function createRecognition(){
@@ -795,7 +958,7 @@
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     rec.onspeechstart = function(){
-      if(state.listening) setStatus("live", "سمعت صوت، دا أكتب…");
+      if(state.listening && !state.speaking) setStatus("live", "سمعت صوت، دا أكتب…");
     };
     rec.onresult = function(event){
       errorStreak = 0;
@@ -814,8 +977,17 @@
             if(finalText === lastFinalText && Date.now() - lastFinalAt < 2500) continue;
             lastFinalText = finalText;
             lastFinalAt = Date.now();
-            els.liveText.textContent = finalText;
-            handleSentence(finalText, "mic");
+            /* شيل المقاطع اللي ترجمناها لحظياً، وترجم الباقي بس — بدون تكرار */
+            var remainder = stripHandled(finalText);
+            handledSegments.forEach(function(h){ if(!h.consumedAt) h.consumedAt = Date.now(); });
+            if(remainder){
+              var conf = res[0].confidence;
+              if(state.speaking && conf > 0 && conf < 0.35 && remainder.split(/\s+/).length <= 4 && isEchoText(remainder)){
+                setStatus("live", "يسمع وينطق بنفس الوقت — تجاهلت صدى");
+              } else {
+                sendSegment(remainder);
+              }
+            }
           }
         } else {
           interim += res[0].transcript;
@@ -823,9 +995,22 @@
       }
       if(interim.trim()){
         gotAnyText = true;
-        pendingInterim = interim.trim();
-        els.liveText.innerHTML = "<span class='interim'>" + esc(pendingInterim) + " …</span>";
-        schedulePendingFlush();
+        var live = stripHandled(interim.trim());
+        if(live && !isEchoText(live)){
+          pendingInterim = live;
+          els.liveText.innerHTML = "<span class='interim'>" + esc(pendingInterim) + " …</span>";
+          var clause = earlyClause(pendingInterim);
+          if(clause){
+            /* مقطع اكتمل والمتكلم بعده يحجي — ترجمه وانطقه هسة */
+            pendingInterim = clause.rest;
+            sendSegment(clause.head);
+            els.liveText.innerHTML = "<span class='interim'>" + esc(pendingInterim) + " …</span>";
+          }
+          scheduleSpeculative(pendingInterim);
+          schedulePendingFlush();
+        } else if(live && isEchoText(live)){
+          setStatus("live", state.speaking ? "يسمع وينطق بنفس الوقت — تجاهلت صدى" : "يستمع — تجاهلت صدى الترجمة");
+        }
       }
     };
     rec.onerror = function(event){
@@ -864,7 +1049,8 @@
       recognitionRunning = false;
       /* إذا وكف وبعده عنده نص مؤقت، هاي جملة قصيرة ما كملها المتصفح — نترجمها */
       if(pendingInterim) flushPendingInterim();
-      if(state.listening && !state.manualStop && !state.speaking){
+      updateDuplexUI();
+      if(state.listening && !state.manualStop && !(state.speaking && state.muteWhileSpeaking)){
         clearTimeout(restartTimer);
         restartTimer = setTimeout(resumeRecognition, restartDelay);
       }
@@ -886,6 +1072,7 @@
       recognition.lang = LANGS[state.source].locale;
       recognition.start();
       recognitionRunning = true;
+      updateDuplexUI();
       if(state.listening && !state.speaking) setStatus("live", "يستمع");
     }catch(e){
       recognitionRunning = false;
@@ -958,9 +1145,9 @@
       els.levelState.textContent = "المؤشر ما مدعوم بهذا المتصفح";
       return;
     }
-    /* بدون كتم ضوضاء وإلغاء صدى حتى يلقط أصوات الناس البعيدة،
-       ويا رفع تلقائي لمستوى الصوت الضعيف */
-    var constraints = { audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:true } };
+    /* إلغاء صدى مشتغل لأن المايك والسماعة يشتغلون بنفس الوقت،
+       وبدون كتم ضوضاء حتى يلقط أصوات الناس البعيدة، ويا رفع تلقائي للصوت الضعيف */
+    var constraints = { audio: { echoCancellation:true, noiseSuppression:false, autoGainControl:true } };
     navigator.mediaDevices.getUserMedia(constraints).catch(function(){
       return navigator.mediaDevices.getUserMedia({ audio:true });
     }).then(function(stream){
@@ -1010,10 +1197,10 @@
      وإذا الصوت ضعيف أو واصل بدون نص ننبّه برسالة واضحة */
   setInterval(function(){
     if(!state.listening || state.manualStop) return;
-    if(SR && !state.speaking && !recognitionRunning && Date.now() - lastStartAttempt > 1600){
+    if(SR && !(state.speaking && state.muteWhileSpeaking) && !recognitionRunning && Date.now() - lastStartAttempt > 1600){
       resumeRecognition();
     }
-    if(gotAnyText || state.speaking) return;
+    if(gotAnyText) return;
     var elapsed = Date.now() - listenStartedAt;
     if(elapsed > 7000 && meterActive && maxLevel < 0.07 && !weakWarned){
       weakWarned = true;
@@ -1073,14 +1260,17 @@
     maxLevel = 0;
     lastFinalText = "";
     pendingInterim = "";
+    handledSegments = [];
+    hideLiveTrans();
     els.micBtn.classList.add("listening");
     els.micBtn.setAttribute("aria-pressed", "true");
     els.micBtn.setAttribute("aria-label", "وكّف الاستماع");
     els.micLabel.textContent = "دا أسمع… اضغط حتى توكّف";
-    els.micHint.textContent = "أترجم " + LANGS[state.source].name + " بس" +
+    els.micHint.textContent = "المايك والسماعة شغالين بنفس الوقت: أترجم " + LANGS[state.source].name + " لحظياً" +
       (state.ignore !== "none" ? "، وأتجاهل " + LANGS[state.ignore].name : "") +
-      ". احجي جملة قصيرة واسكت ثانية، وراقب مؤشر الصوت جوة.";
+      "، وأكمل أسمع أثناء النطق. سماعة بأذن وحدة تقلل الصدى هواية.";
     requestWakeLock();
+    updateDuplexUI();
     if(!SR){
       setStatus("err", "التعرف ما مدعوم هنا");
       showBanner(unsupportedMessage(), true);
@@ -1105,6 +1295,8 @@
     els.micBtn.setAttribute("aria-label", "ابدأ الاستماع");
     els.micLabel.textContent = "ابدأ الاستماع";
     els.micHint.textContent = "اضغط واسمح للمايك، وبعدها خليه يسمع الجلسة كلها";
+    hideLiveTrans();
+    updateDuplexUI();
     if(!silent) setStatus("", "جاهز");
   }
   els.micBtn.addEventListener("click", function(){
@@ -1121,9 +1313,12 @@
     });
   }
   bindSwitch("swSpeak", "speak", function(on){
-    if(!on && "speechSynthesis" in window){ window.speechSynthesis.cancel(); speakQueue = []; state.speaking = false; if(state.listening) resumeRecognition(); }
+    if(!on && "speechSynthesis" in window){ window.speechSynthesis.cancel(); speakQueue = []; state.speaking = false; updateDuplexUI(); if(state.listening) resumeRecognition(); }
   });
-  bindSwitch("swMute", "muteWhileSpeaking");
+  bindSwitch("swMute", "muteWhileSpeaking", function(on){
+    if(on && state.speaking && state.listening) pauseRecognition();
+    if(!on && state.listening) resumeRecognition();
+  });
   bindSwitch("swWake", "keepAwake", function(on){
     if(on && state.listening) requestWakeLock(); else releaseWakeLock();
   });
@@ -1172,6 +1367,8 @@
     rows += diagRow("مؤشر مستوى صوت المايك",
       (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? true : false,
       "يوريك إذا صوتك واصل أثناء الاستماع");
+    rows += diagRow("المايك والسماعة بنفس الوقت", (!!SR && "speechSynthesis" in window) ? true : null,
+      "الاستماع ما يوكف أثناء النطق، والصدى يتفلتر — وسماعة بالأذن تقلله أكثر");
     rows += diagRow("نطق الترجمة بالسماعة", "speechSynthesis" in window,
       "speechSynthesis" in window ? "الأصوات المتوفرة تعتمد على جهازك" : "");
     rows += diagRow("كاشف لغة على الجهاز (للتجاهل الدقيق)", "LanguageDetector" in window ? true : null,
